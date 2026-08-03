@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>📊 صندوق‌های اهرمی - تحلیل جامع</h2>
+<hr style="margin: 15px 0;">
+
+<div class="chart-container" style="height: 400px;">
+    <canvas id="fundChart"></canvas>
+</div>
+
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>تاریخ</th>
+                <th>سهام</th>
+                <th>اوراق</th>
+                <th>واحد صندوق</th>
+                <th>گواهی سپرده</th>
+                <th>سپرده بانکی</th>
+                <th>وجه نقد</th>
+                <th>سایر</th>
+                <th>تعداد صندوق</th>
+            </tr>
+        </thead>
+        <tbody id="table-body">
+            <tr><td colspan="9" class="loading">⏳ در حال بارگذاری...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+const COLORS = ['#1B4F72', '#D68910', '#117864', '#B03A2E', '#6C3483', '#2874A6', '#7D6608'];
+const LABELS = ['سهام', 'اوراق', 'واحد صندوق', 'گواهی سپرده', 'سپرده بانکی', 'وجه نقد', 'سایر'];
+
+document.addEventListener('DOMContentLoaded', function() {
+    fetch('/api/averages')
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success' && data.data.length > 0) {
+                updateChart(data.data);
+                updateTable(data.data);
+            } else {
+                document.getElementById('table-body').innerHTML = 
+                    '<tr><td colspan="9" style="text-align:center;color:#e74c3c;padding:30px;">⚠️ داده‌ای یافت نشد</td></tr>';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('table-body').innerHTML = 
+                '<tr><td colspan="9" style="text-align:center;color:#e74c3c;padding:30px;">❌ خطا در بارگذاری داده</td></tr>';
+        });
+});
+
+function updateChart(data) {
+    const labels = data.map(row => row.date);
+    const datasets = LABELS.map((label, i) => ({
+        label: label,
+        data: data.map(r => [r.stock, r.bond, r.fund_units, r.certificate, r.bank_deposit, r.cash, r.other][i] || 0),
+        borderColor: COLORS[i],
+        backgroundColor: COLORS[i] + '22',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 4,
+        pointHoverRadius: 7
+    }));
+
+    new Chart(document.getElementById('fundChart'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 }, usePointStyle: true } },
+                tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(2) + '%' } }
+            },
+            scales: {
+                x: { ticks: { font: { size: 10 }, maxRotation: 45 } },
+                y: { ticks: { callback: v => v + '%' }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+function updateTable(data) {
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+    
+    data.slice().reverse().forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${row.date}</td>
+            <td>${(row.stock || 0).toFixed(2)}%</td>
+            <td>${(row.bond || 0).toFixed(2)}%</td>
+            <td>${(row.fund_units || 0).toFixed(2)}%</td>
+            <td>${(row.certificate || 0).toFixed(2)}%</td>
+            <td>${(row.bank_deposit || 0).toFixed(2)}%</td>
+            <td>${(row.cash || 0).toFixed(2)}%</td>
+            <td>${(row.other || 0).toFixed(2)}%</td>
+            <td>${row.fund_count || 0}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+</script>
+{% endblock %}
